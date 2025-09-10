@@ -1,0 +1,136 @@
+package examples;
+import com.github.javaparser.StaticJavaParser;
+import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
+import com.github.javaparser.ast.body.EnumDeclaration;
+import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.type.ClassOrInterfaceType;
+import com.github.javaparser.symbolsolver.resolution.typesolvers.CombinedTypeSolver;
+import com.github.javaparser.symbolsolver.resolution.typesolvers.JavaParserTypeSolver;
+import com.github.javaparser.symbolsolver.resolution.typesolvers.ReflectionTypeSolver;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class Demo3 {
+
+    public static void main(String[] args) throws IOException {
+        // Folder containing your Java source files
+        File projectSrc = new File("C:\\Users\\MarkR\\git\\DesignPat");
+
+        CombinedTypeSolver typeSolver = new CombinedTypeSolver();
+        typeSolver.add(new ReflectionTypeSolver());
+        typeSolver.add(new JavaParserTypeSolver(projectSrc));
+
+        // Recursively process all .java files in the folder
+        List<File> javaFiles = new ArrayList<>();
+        collectJavaFiles(projectSrc, javaFiles);
+
+        for (File file : javaFiles) {
+          //  System.out.println("\nParsing file: " + file.getAbsolutePath());
+            CompilationUnit cu = StaticJavaParser.parse(file);
+
+            // Classes/interfaces
+            for (ClassOrInterfaceDeclaration cls : cu.findAll(ClassOrInterfaceDeclaration.class)) {
+                printClassInfo(cls);
+            }
+
+            // Enums
+            for (EnumDeclaration en : cu.findAll(EnumDeclaration.class)) {
+                System.out.println("{");
+                System.out.println("  name: \"" + en.getNameAsString() + "\",");
+                System.out.println("  type: \"enum\"");
+                System.out.println("}");
+            }
+        }
+    }
+
+    // Recursively collect all .java files in a folder
+    private static void collectJavaFiles(File folder, List<File> javaFiles) {
+        for (File f : folder.listFiles()) {
+            if (f.isDirectory()) {
+                collectJavaFiles(f, javaFiles);
+            } else if (f.getName().endsWith(".java")) {
+                javaFiles.add(f);
+            }
+        }
+    }
+
+    // Print class info (fields, methods, extends, implements, uses)
+    private static void printClassInfo(ClassOrInterfaceDeclaration cls) {
+       // System.out.println("{");
+      //  System.out.println("  name: \"" + cls.getNameAsString() + "\",");
+
+        // class or interface
+// 
+    	String kind = cls.isInterface() ? "interface" : "class";
+    	String virtual=cls.isAbstract()? "abstract ":"";
+    	
+    	
+//        System.out.println("  type: \"" + kind + "\",");
+//        
+//    	System.out.println(cls.isAbstract());
+//    	if(cls.isAbstract())
+//    	{
+//    		System.out.println(cls.getNameAsString());
+//    	}
+
+        // extends
+        if (!cls.getExtendedTypes().isEmpty()) {
+            ClassOrInterfaceType ext = cls.getExtendedTypes(0);
+            //System.out.println("  extends: \"" + ext.getNameAsString() + "\",");
+            
+            System.out.println(kind+" "+cls.getNameAsString()+" extends " + String.join(", ", ext.getNameAsString() ) + " {");
+        }
+
+        // implements
+        if (!cls.getImplementedTypes().isEmpty()) {
+            List<String> impls = new ArrayList<>();
+            for (ClassOrInterfaceType impl : cls.getImplementedTypes()) {
+                impls.add(impl.getNameAsString() );
+            }
+           // System.out.println("  implements: [" + String.join(", ", impls) + "],");
+            
+            System.out.println(kind+" "+cls.getNameAsString()+" implements " + String.join(", ", impls) + " {");
+        }
+        if (cls.getImplementedTypes().isEmpty()&&cls.getExtendedTypes().isEmpty()) {
+        	
+        	 System.out.println(virtual+kind+" "+cls.getNameAsString()+ " {");
+        }
+        
+       
+
+        // uses (fields)
+        List<String> uses = new ArrayList<>();
+        cls.getFields().forEach(field ->
+            uses.add("\"" + field.getElementType().asString() + "\"")
+        );
+        if (!uses.isEmpty()) {
+            System.out.println("  uses: [" + String.join(", ", uses) + "],");
+        }
+
+        // methods
+        List<String> methods = new ArrayList<>();
+        for (MethodDeclaration method : cls.getMethods()) {
+            String params = method.getParameters().stream()
+                    .map(p -> p.getType().asString() + " " + p.getNameAsString())
+                    .collect(Collectors.joining(", "));
+            String modifier="";
+            String mod=method.getAccessSpecifier().toString();
+            if(method.getAccessSpecifier().toString().equals("PUBLIC")|| kind.equals("interface"))
+            {
+            	modifier="+";
+            }
+            String signature = modifier + method.getNameAsString() + "(" + params + ")"+": "+method.getType().asString();
+            methods.add( signature );
+        }
+        if (!methods.isEmpty()) {
+            System.out.println("   " + String.join(" \n ", methods) + "");
+        }
+
+        System.out.println("}");
+    }
+}
